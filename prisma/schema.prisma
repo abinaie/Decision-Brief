@@ -1,0 +1,200 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String     @id @default(cuid())
+  email     String     @unique
+  createdAt DateTime   @default(now())
+  decisions Decision[]
+
+  @@map("users")
+}
+
+enum DecisionType {
+  Career
+  Relocation
+  Investment
+  Relationship
+  Business
+  Other
+}
+
+enum Timeline {
+  Days
+  Weeks
+  Months
+  Years
+}
+
+enum Reversibility {
+  High
+  Medium
+  Low
+}
+
+enum DecisionStatus {
+  Draft
+  Finalized
+}
+
+model Decision {
+  id            String         @id @default(cuid())
+  userId        String
+  title         String
+  type          DecisionType
+  timeline      Timeline
+  reversibility Reversibility
+  confidence    Int // 1-5
+  status        DecisionStatus @default(Draft)
+  notes         String?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  options       Option[]
+  constraints   Constraint[]
+  values        Value[]
+  priorities    Priority[]
+  risks         Risk[]
+  unknowns      Unknown[]
+  briefVersions BriefVersion[]
+
+  @@index([userId])
+  @@map("decisions")
+}
+
+model Option {
+  id               String            @id @default(cuid())
+  decisionId       String
+  name             String
+  description      String?
+  order            Int
+  decision         Decision          @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  constraintChecks ConstraintCheck[]
+  priorityRatings  PriorityRating[]
+  risks            Risk[]
+
+  @@index([decisionId])
+  @@map("options")
+}
+
+model Constraint {
+  id               String            @id @default(cuid())
+  decisionId       String
+  text             String
+  order            Int
+  decision         Decision          @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  constraintChecks ConstraintCheck[]
+
+  @@index([decisionId])
+  @@map("constraints")
+}
+
+model ConstraintCheck {
+  id           String     @id @default(cuid())
+  constraintId String
+  optionId     String
+  isViolated   Boolean    @default(false)
+  constraint   Constraint @relation(fields: [constraintId], references: [id], onDelete: Cascade)
+  option       Option     @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([constraintId, optionId])
+  @@index([constraintId])
+  @@index([optionId])
+  @@map("constraint_checks")
+}
+
+model Value {
+  id         String   @id @default(cuid())
+  decisionId String
+  name       String
+  rank       Int // 1-5
+  isCustom   Boolean  @default(false)
+  decision   Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("values")
+}
+
+model Priority {
+  id              String           @id @default(cuid())
+  decisionId      String
+  name            String
+  weight          Int // 1-5
+  order           Int
+  decision        Decision         @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  priorityRatings PriorityRating[]
+
+  @@index([decisionId])
+  @@map("priorities")
+}
+
+model PriorityRating {
+  id         String   @id @default(cuid())
+  priorityId String
+  optionId   String
+  rating     Int // 0-3 (0=bad, 1=ok, 2=good, 3=great)
+  priority   Priority @relation(fields: [priorityId], references: [id], onDelete: Cascade)
+  option     Option   @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([priorityId, optionId])
+  @@index([priorityId])
+  @@index([optionId])
+  @@map("priority_ratings")
+}
+
+enum RiskSeverity {
+  Low
+  Medium
+  High
+}
+
+model Risk {
+  id         String        @id @default(cuid())
+  decisionId String
+  optionId   String?
+  text       String
+  severity   RiskSeverity?
+  decision   Decision      @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+  option     Option?       @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@index([optionId])
+  @@map("risks")
+}
+
+model Unknown {
+  id         String   @id @default(cuid())
+  decisionId String
+  text       String
+  decision   Decision @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("unknowns")
+}
+
+enum BriefSource {
+  generated
+  edited
+  regenerated
+}
+
+model BriefVersion {
+  id          String      @id @default(cuid())
+  decisionId  String
+  contentJson String // JSON string containing the brief content
+  source      BriefSource
+  createdAt   DateTime    @default(now())
+  decision    Decision    @relation(fields: [decisionId], references: [id], onDelete: Cascade)
+
+  @@index([decisionId])
+  @@map("brief_versions")
+}
